@@ -1167,7 +1167,7 @@ button.primary:disabled::before { border-color: #777565; }
   background-color: var(--paper);
   background-image:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .25 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)'/%3E%3C/svg%3E"),
-    linear-gradient(90deg, transparent 0 25px, var(--margin-line) 5px, var(--margin-line) 6.5px, transparent 26.5px),
+    linear-gradient(90deg, transparent 0 5px, var(--margin-line) 5px 6.5px, transparent 6.5px),
     repeating-linear-gradient(to bottom, transparent 0 calc(var(--line-h) - 1px), var(--rule) calc(var(--line-h) - 1px) var(--line-h));
   background-size: 160px 160px, 100% 100%, 100% var(--line-h);
   background-position: 0 0, 0 0, 0 14px;
