@@ -1284,3 +1284,12 @@ button.primary:disabled::before { border-color: #777565; }
 }
 .choice-label { text-wrap: pretty; }
 .question-prompt { text-wrap: pretty; }
+
+/* 成绩复制提示留在成绩页与页脚之间，页脚保持原位 */
+#app > .hd-result-toast-slot {
+  flex: none;
+  pointer-events: none;
+}
+#app:has(> .hd-result-toast-slot) > #screen {
+  min-height: 0;
+}

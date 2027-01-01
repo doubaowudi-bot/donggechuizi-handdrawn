@@ -1310,6 +1310,57 @@
       }
     }
 
+    // Keep the copied-result notification between the result and the footer.
+    const resultContent = screen.querySelector('.view[data-page="result"]');
+    const resultFooter = app.querySelector(".app-footer");
+    if (overlay.hidden && resultContent && resultFooter?.getClientRects().length &&
+        el.textContent === "成绩链接已复制，发给对方就能放上天梯") {
+      const footerTop = resultFooter.getBoundingClientRect().top;
+      const existing = el.getBoundingClientRect();
+      const aboveFooter = comfortable(result) && result.y + existing.height <= footerTop - 8 &&
+        Math.abs(result.x + existing.width / 2 - (leftBound + rightBound) / 2) <= 2;
+      if (aboveFooter) {
+        el.style.left = Math.round(result.x * 100) / 100 + "px";
+        el.style.top = Math.round(result.y * 100) / 100 + "px";
+        el.style.bottom = "auto";
+        el.style.transform = "none";
+        return;
+      }
+
+      if (vBottom - vTop <= 590) el.classList.add("hd-toast-compact");
+      const toastBox = el.getBoundingClientRect();
+      const slot = document.createElement("div");
+      slot.className = "hd-toast-spacer hd-result-toast-slot";
+      slot.setAttribute("aria-hidden", "true");
+      slot.style.height = Math.ceil(toastBox.height) + 18 + "px";
+      resultFooter.before(slot);
+
+      const vr = resultContent.getBoundingClientRect();
+      const sr = screen.getBoundingClientRect();
+      let bottom = vr.top;
+      for (const child of resultContent.children) {
+        if (!child.getClientRects().length) continue;
+        const cs = getComputedStyle(child);
+        if (cs.position === "fixed" || cs.position === "absolute" || child.matches(".confetti")) continue;
+        bottom = Math.max(bottom, child.getBoundingClientRect().bottom);
+      }
+      const height = bottom - vr.top;
+      const available = screen.clientHeight - Math.max(0, vr.top - sr.top + screen.scrollTop) - 2;
+      if (height > available && available > 0) {
+        const scale = available / height;
+        resultContent.style.setProperty("--hd-toast-scale", String(scale));
+        resultContent.classList.add("hd-toast-fitted");
+        resultContent.style.marginBottom = Math.min(0, height * scale - resultContent.offsetHeight) + "px";
+      }
+      const area = slot.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      el.style.left = Math.round((leftBound + rightBound - box.width) / 2 * 100) / 100 + "px";
+      el.style.top = Math.round((area.top + (area.height - box.height) / 2) * 100) / 100 + "px";
+      el.style.bottom = "auto";
+      el.style.transform = "none";
+      return;
+    }
+
     // If every existing gap is occupied, temporarily make room without hiding content.
     if (!result?.free || result.soft || (!overlay.hidden && Math.abs(result.x + el.getBoundingClientRect().width / 2 - (leftBound + rightBound) / 2) > 2)) {
       const h = Math.ceil(el.getBoundingClientRect().height);
