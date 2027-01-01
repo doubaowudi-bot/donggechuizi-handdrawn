@@ -1078,3 +1078,97 @@ button.preset-chip.selected { text-decoration: none; }
 button.mini-link { justify-self: center; width: auto; }
 .post-actions button.mini-link, .ready-view button.mini-link { width: auto; justify-self: center; }
 button.mini-link::after { left: 8px; right: 8px; bottom: 5px; }
+
+/* 提示条：找空白处放一张小纸条，不遮住标题和按钮 */
+#toast {
+  padding: 6px 14px;
+  font-family: var(--hand);
+  font-size: .9375rem;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: 1px 2px 4px #6b5a3030;
+}
+#toast.hd-toast-compact {
+  padding: 4px 12px;
+  font-size: .8125rem;
+  line-height: 1.3;
+}
+body.hd-toast-reserved #app::after {
+  content: "";
+  display: block;
+  flex: none;
+  height: var(--hd-toast-space);
+  order: 2;
+}
+body.hd-toast-reserved #app .app-footer { order: 1; }
+.hd-toast-spacer {
+  display: block;
+  flex: none;
+  height: var(--hd-toast-space);
+  width: 100%;
+}
+.view.hd-toast-fitted {
+  transform: scale(var(--hd-toast-scale));
+  transform-origin: top center;
+  flex: none;
+}
+button.primary:disabled { color: #555a68; }
+button.primary:disabled::before { border-color: #777565; }
+
+/* 小屏上相邻操作留出间距 */
+@media (max-height: 590px) {
+  .bonus-paper .tool-btn { margin-top: 8px; }
+  .bonus-result { margin-top: 8px; }
+  .step-head { padding-top: 3px; }
+}
+
+/* 榜单说明：紧凑的横向笔记，给说明文字留出空间 */
+.privacy-grid { gap: 8px; grid-template-columns: 1fr; }
+.privacy-tile {
+  display: grid;
+  grid-template-columns: 5em minmax(0,1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  line-height: 1.45;
+}
+.privacy-tile b {
+  margin: 0;
+  text-align: center;
+  border-right: 1.5px dashed #a9b4c6;
+  padding-right: 8px;
+}
+.sheet-body:has(> .privacy-grid) > .sheet-note {
+  margin-top: 12px;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--ink);
+}
+@media (max-height: 590px) {
+  .privacy-grid { gap: 6px; }
+  .privacy-tile { padding: 6px 10px; font-size: .9375rem; line-height: 1.35; }
+  .privacy-tile b { font-size: 1rem; }
+  .sheet-body:has(> .privacy-grid) > .sheet-note {
+    margin-top: 10px;
+    font-size: .875rem;
+    line-height: 1.5;
+  }
+}
+.tool-btn:disabled, .pager button:disabled, .bank-item:disabled {
+  color: #555a68;
+  background: transparent;
+}
+.input::placeholder, .link-field::placeholder { color: #646979; }
+.editor .input-wrap { gap: 4px; }
+.editor textarea { padding-top: 5px; line-height: 1.4; }
+
+/* 弹层的红色页边线移到左侧空白处，不穿过文字 */
+.sheet {
+  background-color: var(--paper);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .25 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)'/%3E%3C/svg%3E"),
+    linear-gradient(90deg, transparent 0 25px, var(--margin-line) 5px, var(--margin-line) 6.5px, transparent 26.5px),
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--line-h) - 1px), var(--rule) calc(var(--line-h) - 1px) var(--line-h));
+  background-size: 160px 160px, 100% 100%, 100% var(--line-h);
+  background-position: 0 0, 0 0, 0 14px;
+}

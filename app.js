@@ -1127,12 +1127,303 @@
   }
   const screen = $("#screen"),
     overlay = $("#overlay");
+  let hdToastFrame = 0;
+  let hdToastObserver = null;
+
+  function clearHdToastSpace() {
+    document.body.classList.remove("hd-toast-reserved");
+    for (const spacer of document.querySelectorAll(".hd-toast-spacer")) spacer.remove();
+    document.body.style.removeProperty("--hd-toast-space");
+    for (const view of document.querySelectorAll(".view.hd-toast-fitted")) {
+      view.classList.remove("hd-toast-fitted");
+      view.style.removeProperty("--hd-toast-scale");
+      view.style.removeProperty("margin-bottom");
+    }
+  }
+
+  function hideHdToast() {
+    hdToastObserver?.disconnect();
+    $("#toast").hidden = true;
+    clearHdToastSpace();
+    if (hdToastObserver) observeHdToast();
+  }
+
+  function placeHdToast() {
+    hdToastObserver?.disconnect();
+    try {
+      layoutHdToast();
+    } finally {
+      if (hdToastObserver) observeHdToast();
+    }
+  }
+
+  function observeHdToast() {
+    const options = { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] };
+    hdToastObserver.observe($("#app"), options);
+    hdToastObserver.observe(overlay, options);
+    hdToastObserver.observe($("#toast"), { childList: true, subtree: true, characterData: true });
+  }
+
+  function layoutHdToast() {
+    const el = $("#toast");
+    if (!el || el.hidden) return;
+    const app = $("#app");
+    const vv = window.visualViewport;
+    const vw = window.innerWidth;
+    const vTop = Math.max(0, vv?.offsetTop || 0);
+    const vBottom = vTop + (vv?.height || innerHeight);
+    const ar = app.getBoundingClientRect();
+    const leftBound = Math.max(8, ar.left + 8);
+    const rightBound = Math.min(vw - 8, ar.right - 8);
+
+    clearHdToastSpace();
+
+    const collect = () => {
+      const out = [];
+      const cache = new Map();
+      const style = (n) => {
+        if (!cache.has(n)) cache.set(n, getComputedStyle(n));
+        return cache.get(n);
+      };
+      const add = (n, q, weight = 1) => {
+        if (!q || q.width <= 0 || q.height <= 0) return;
+        let left = q.left, right = q.right, top = q.top, bottom = q.bottom;
+        for (let a = n; a && a !== document.body; a = a.parentElement) {
+          const s = style(a);
+          if (a.hidden || s.display === "none" || s.visibility === "hidden" || Number(s.opacity) === 0) return;
+          if (a !== n) {
+            const b = a.getBoundingClientRect();
+            if (s.overflowX !== "visible") {
+              left = Math.max(left, b.left);
+              right = Math.min(right, b.right);
+            }
+            if (s.overflowY !== "visible") {
+              top = Math.max(top, b.top);
+              bottom = Math.min(bottom, b.bottom);
+            }
+          }
+        }
+        left = Math.max(left, 0);
+        right = Math.min(right, vw);
+        top = Math.max(top, vTop);
+        bottom = Math.min(bottom, vBottom);
+        if (right > left && bottom > top) out.push({ left, right, top, bottom, weight });
+      };
+      const roots = [app];
+      if (!overlay.hidden) roots.push(overlay);
+      for (const root of roots) {
+        for (const n of root.querySelectorAll("*")) {
+          if (n.closest(".confetti") || n.parentElement?.closest("svg")) continue;
+          if (!n.getClientRects().length) continue;
+          const tag = n.tagName.toLowerCase();
+          const critical = n.matches('button,a,input,textarea,select,summary,label,[role="button"],h1,h2,h3,h4,.brand,.context,.eyebrow,.ladder-sub,.topbar,.app-footer');
+          if (critical) {
+            add(n, n.getBoundingClientRect(), 100);
+          } else if (["img", "canvas", "svg", "progress"].includes(tag) || n.matches('.avatar,.tier,.progress,.progress-track')) {
+            add(n, n.getBoundingClientRect(), 2);
+          } else if (n !== root && n.matches('.view > *, .question-card, .result-card, section')) {
+            // Prefer empty background over sitting inside a paper card.
+            add(n, n.getBoundingClientRect(), 0.2);
+          }
+        }
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        let node;
+        const range = document.createRange();
+        while ((node = walker.nextNode())) {
+          if (!node.textContent.trim()) continue;
+          const parent = node.parentElement;
+          if (!parent || parent.closest("svg,.confetti,script,style") || !parent.getClientRects().length) continue;
+          range.selectNodeContents(node);
+          const weight = parent.closest('.topbar,.brand,h1,h2,h3,h4,.context,.eyebrow,.title-row,button') ? 100 : 1;
+          for (const q of range.getClientRects()) add(parent, q, weight);
+        }
+      }
+      return out;
+    };
+
+    const search = (obstacles) => {
+      const b = el.getBoundingClientRect();
+      const w = b.width, h = b.height;
+      const minTop = vTop + 6;
+      const maxTop = vBottom - h - 6;
+      const center = (leftBound + rightBound - w) / 2;
+      let best = null;
+      // Put the notification just below the main content when that area is free.
+      let contentBottom = minTop;
+      for (const child of screen.querySelector(".view")?.children || []) {
+        if (!child.getClientRects().length || child.matches(".confetti")) continue;
+        const cs = getComputedStyle(child);
+        if (cs.position === "absolute" || cs.position === "fixed") continue;
+        contentBottom = Math.max(contentBottom, child.getBoundingClientRect().bottom);
+      }
+      let preferred = contentBottom + 14;
+      if (!overlay.hidden) {
+        const modal = overlay.querySelector(".sheet");
+        if (modal) preferred = modal.getBoundingClientRect().top - h - 12;
+      }
+      if (preferred > maxTop) preferred = maxTop;
+      const overlap = (x, y, o, gap) => {
+        const ix = Math.min(x + w, o.right + gap) - Math.max(x, o.left - gap);
+        const iy = Math.min(y + h, o.bottom + gap) - Math.max(y, o.top - gap);
+        return ix > 0 && iy > 0 ? ix * iy : 0;
+      };
+      const consider = (x, y) => {
+        if (y < minTop || y > maxTop || x < leftBound - 0.5 || x + w > rightBound + 0.5) return;
+        let hard = 0, critical = 0, soft = 0, near = 0, tight = false;
+        for (const o of obstacles) {
+          const hit = overlap(x, y, o, o.weight >= 1 ? 3 : 0);
+          if (o.weight >= 1) {
+            hard += hit * o.weight;
+            if (o.weight >= 100) critical += hit;
+          } else soft += hit;
+          if (o.weight >= 1) near += overlap(x, y, o, 10);
+          if (o.weight >= 100 && overlap(x, y, o, 6)) tight = true;
+        }
+        // Keep notifications in the lower free area, away from the header.
+        const preference = Math.abs(x - center) * 2 + Math.abs(preferred - y) * 0.2;
+        const score = (critical ? 1e12 + critical * 1000 : 0) +
+          (hard ? 1e8 + hard * 100 : 0) +
+          (soft ? 10000 + soft : 0) + near * 0.15 + preference;
+        if (!best || score < best.score) best = { x, y, score, free: hard === 0, critical: critical > 0, soft: soft > 0, near: near > 0, tight };
+      };
+      for (let y = Math.floor(maxTop); y >= minTop; y -= 3) consider(center, y);
+      if (best?.free) return best;
+      for (let y = Math.floor(maxTop); y >= minTop; y -= 4) {
+        for (let x = leftBound; x <= rightBound - w; x += 8) consider(x, y);
+        consider(rightBound - w, y);
+      }
+      return best;
+    };
+
+    el.classList.remove("hd-toast-compact");
+    el.style.maxWidth = Math.max(0, rightBound - leftBound) + "px";
+    let obstacles = collect();
+    let result = search(obstacles);
+    const comfortable = (r) => r?.free && !r.soft && !r.tight;
+    if (!comfortable(result)) {
+      el.classList.add("hd-toast-compact");
+      const compact = search(obstacles);
+      if (compact && (!result || comfortable(compact) || compact.score < result.score || (!result.soft && compact.free && !compact.soft))) {
+        result = compact;
+      } else {
+        el.classList.remove("hd-toast-compact");
+      }
+    }
+
+    // If every existing gap is occupied, temporarily make room without hiding content.
+    if (!result?.free || result.soft || (!overlay.hidden && Math.abs(result.x + el.getBoundingClientRect().width / 2 - (leftBound + rightBound) / 2) > 2)) {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      const space = h + 12;
+      document.body.style.setProperty("--hd-toast-space", space + "px");
+      document.body.classList.add("hd-toast-reserved");
+      let sheetSpacer = null;
+      if (!overlay.hidden) {
+        const modal = overlay.querySelector(".sheet");
+        if (modal) {
+          sheetSpacer = document.createElement("div");
+          sheetSpacer.className = "hd-toast-spacer";
+          sheetSpacer.setAttribute("aria-hidden", "true");
+          const actions = modal.querySelector(".poster-actions, .sheet-footer-actions");
+          if (actions && actions.parentElement === modal) modal.insertBefore(sheetSpacer, actions);
+          else {
+            const head = modal.querySelector(".sheet-head");
+            head?.after(sheetSpacer);
+          }
+        }
+      }
+      if (overlay.hidden) {
+        const view = screen.querySelector(".view");
+        if (view) {
+          const vr = view.getBoundingClientRect();
+          const sr = screen.getBoundingClientRect();
+          let bottom = vr.top;
+          for (const child of view.children) {
+            if (!child.getClientRects().length) continue;
+            const cs = getComputedStyle(child);
+            if (cs.position === "fixed" || cs.position === "absolute" || child.matches(".confetti")) continue;
+            bottom = Math.max(bottom, child.getBoundingClientRect().bottom);
+          }
+          const height = bottom - vr.top;
+          const available = screen.clientHeight - Math.max(0, vr.top - sr.top + screen.scrollTop) - 2;
+          if (height > available && available > 0) {
+            const scale = available / height;
+            view.style.setProperty("--hd-toast-scale", String(scale));
+            view.classList.add("hd-toast-fitted");
+            view.style.marginBottom = Math.min(0, height * scale - view.offsetHeight) + "px";
+          }
+        }
+      }
+      let reserved;
+      if (sheetSpacer) {
+        const sr = sheetSpacer.getBoundingClientRect();
+        const b = el.getBoundingClientRect();
+        reserved = {
+          x: (leftBound + rightBound - b.width) / 2,
+          y: sr.top + (sr.height - b.height) / 2,
+          score: 0,
+          free: true,
+          soft: false,
+        };
+        const mr = sheetSpacer.closest(".sheet").getBoundingClientRect();
+        if (sr.top < mr.top || sr.bottom > mr.bottom + 1 || sr.bottom > vBottom) reserved = search(collect());
+      } else {
+        const footer = app.querySelector(".app-footer");
+        const footerVisible = footer && footer.getClientRects().length;
+        const start = footerVisible ? footer.getBoundingClientRect().bottom : screen.getBoundingClientRect().bottom;
+        const b = el.getBoundingClientRect();
+        const y = start + 6;
+        if (y + b.height <= vBottom - 2) {
+          reserved = {
+            x: (leftBound + rightBound - b.width) / 2,
+            y,
+            score: 0,
+            free: true,
+            soft: false,
+          };
+        } else reserved = search(collect());
+      }
+      if (reserved && (!result || (reserved.free && !reserved.soft) || reserved.score < result.score)) result = reserved;
+      else clearHdToastSpace();
+    }
+    if (result) {
+      el.style.left = Math.round(result.x * 100) / 100 + "px";
+      el.style.top = Math.round(result.y * 100) / 100 + "px";
+      el.style.bottom = "auto";
+      el.style.transform = "none";
+    }
+  }
+
+  function scheduleHdToast() {
+    if ($("#toast").hidden || hdToastFrame) return;
+    hdToastFrame = requestAnimationFrame(() => {
+      hdToastFrame = 0;
+      placeHdToast();
+    });
+  }
+
   function toast(t) {
     clearTimeout(toastTimer);
     $("#toast").textContent = t;
     $("#toast").hidden = false;
-    toastTimer = setTimeout(() => ($("#toast").hidden = true), 3300);
+    if (!hdToastObserver) {
+      hdToastObserver = new MutationObserver(scheduleHdToast);
+      const options = { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] };
+      hdToastObserver.observe($("#app"), options);
+      hdToastObserver.observe(overlay, options);
+      // Typography wraps the toast itself after it is shown.
+      hdToastObserver.observe($("#toast"), { childList: true, subtree: true, characterData: true });
+      window.addEventListener("resize", scheduleHdToast);
+      window.visualViewport?.addEventListener("resize", scheduleHdToast);
+      document.addEventListener("scroll", scheduleHdToast, true);
+      document.addEventListener("animationend", scheduleHdToast, true);
+      document.addEventListener("load", scheduleHdToast, true);
+      document.fonts?.ready.then(scheduleHdToast);
+    }
+    placeHdToast();
+    scheduleHdToast();
+    toastTimer = setTimeout(hideHdToast, 3300);
   }
+
   let storageWarning = false;
   function save() {
     try {
@@ -3001,7 +3292,7 @@
       presets = optionChoices(index);
     sheet(
       "点选备选，加入选项",
-      `<p class="sheet-note">现在有 ${selected.length} 个选项：${esc(selected.join("、"))}。点下面的备选可以加进来，最多 4 个。想删掉或改写选项，用下面的“编辑题干或选项”。</p>${presets.length ? `<div class="option-preset-list${presets.length > 8 ? " preset-grid" : ""}">${presets.map((value, presetIndex) => { const has = selected.some((item) => normalizeText(item) === normalizeText(value)); return `<button class="bank-item option-preset ${has ? "selected" : ""}" data-option-preset="${presetIndex}" aria-pressed="${has}" ${has || selected.length >= 4 ? "disabled" : ""}><span>${esc(value)}</span>${icon(has ? "check" : "plus")}</button>`; }).join("")}</div>` : '<p class="sheet-note">这一题暂时没有预设备选。</p>'}`,
+      `<p class="sheet-note">点下面的备选可增加选项，最多 4 个；删除或改写请点“编辑题干或选项”。</p>${presets.length ? `<div class="option-preset-list${presets.length > 8 ? " preset-grid" : ""}">${presets.map((value, presetIndex) => { const has = selected.some((item) => normalizeText(item) === normalizeText(value)); return `<button class="bank-item option-preset ${has ? "selected" : ""}" data-option-preset="${presetIndex}" aria-pressed="${has}" ${has || selected.length >= 4 ? "disabled" : ""}><span>${esc(value)}</span>${icon(has ? "check" : "plus")}</button>`; }).join("")}</div>` : '<p class="sheet-note">这一题暂时没有预设备选。</p>'}`,
       '<div class="sheet-footer-actions sheet-pinned"><button class="secondary" data-action="edit">' + icon("edit") + '编辑题干或选项</button><button class="primary" data-action="close-sheet">完成</button></div>',
     );
   }
@@ -4118,7 +4409,7 @@
       case "info":
         sheet(
           "榜单说明",
-          `<div class="privacy-grid"><div class="privacy-tile"><b>免登录</b>无需账号<br>没有外部追踪脚本</div><div class="privacy-tile"><b>朋友间玩</b>链接包含答案数据<br>请勿填写敏感信息</div><div class="privacy-tile"><b>只送祝福</b>分数只代表猜中几题<br>不预测考试成绩</div></div><p class="sheet-note">不挂科天梯按分数分区：保送区 90—100 分，稳过区 70—80 分，擦线区 50—60 分，补考区 30—40 分，重修区 0—20 分。正题每猜中一题得 10 分，附加题猜中直接 100 分。同一人再猜一次只更新原来的位置。天梯记录的是在当前浏览器里答过这份卷子的成绩；朋友在别的浏览器答完后，点成绩单上的「把成绩发给出题人」，把成绩链接发出去，出题人打开就能把这份成绩放上天梯。每份天梯各自记录，没有统一的全网榜单。</p>`,
+          `<div class="privacy-grid"><div class="privacy-tile"><b>免登录</b><span>无需账号<br>没有外部追踪脚本</span></div><div class="privacy-tile"><b>朋友间玩</b><span>链接包含答案数据<br>请勿填写敏感信息</span></div><div class="privacy-tile"><b>只送祝福</b><span>分数只代表猜中几题<br>不预测考试成绩</span></div></div><p class="sheet-note">不挂科天梯按分数分区：<span class="wb">保送区 90—100 分</span>，<span class="wb">稳过区 70—80 分</span>，<span class="wb">擦线区 50—60 分</span>，<span class="wb">补考区 30—40 分</span>，<span class="wb">重修区 0—20 分</span>。正题每猜中一题得 10 分，附加题猜中直接 100 分。同一人再猜一次只更新原来的位置。天梯记录的是在当前浏览器里答过这份卷子的成绩；朋友在别的浏览器答完后，点成绩单上的「把成绩发给出题人」，把成绩链接发出去，出题人打开就能把这份成绩放上天梯。每份天梯各自记录，没有统一的全网榜单。</p>`,
         );
         break;
       case "close-sheet":
