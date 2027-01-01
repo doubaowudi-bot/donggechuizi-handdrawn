@@ -1265,3 +1265,12 @@ button.primary:disabled::before { border-color: #777565; }
 @media (max-width: 359px) {
   .ready-view > h1 { padding-inline: 13px 0; font-size: min(1.6rem, 7.8vw); }
 }
+
+@media (max-width: 639px) {
+  .review-caption { padding-left: max(0px, calc(29px - var(--gutter))); text-wrap: balance; }
+  .choices .choice:not(button) { column-gap: 9px; }
+  .choice-tag { flex: none; white-space: nowrap; padding-right: 2px; }
+}
+@media (max-width: 639px) {
+  .review-caption-part { display: inline-block; max-width: 100%; }
+}
