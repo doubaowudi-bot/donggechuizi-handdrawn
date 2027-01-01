@@ -1172,3 +1172,65 @@ button.primary:disabled::before { border-color: #777565; }
   background-size: 160px 160px, 100% 100%, 100% var(--line-h);
   background-position: 0 0, 0 0, 0 14px;
 }
+
+/* 我的卷子：头像、文字和翻页都完整留在纸内 */
+.library-item { justify-content: flex-start; min-width: 0; }
+.library-copy { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.library-item > .avatar, .library-item > .ui-icon { flex: none; }
+.library-copy strong { display: block; min-width: 0; }
+
+@media (max-height: 780px) {
+  [data-page=library] { display: grid; grid-template-columns: 44px minmax(0,1fr); align-content: start; column-gap: 8px; align-items: center; }
+  [data-page=library] > * { grid-column: 1 / -1; }
+  [data-page=library] > .step-head { grid-column: 1; grid-row: 1; margin: 0; padding: 0; }
+  [data-page=library] > .big-heading { grid-column: 2; grid-row: 1; margin: 2px 0; font-size: 1.65rem; line-height: 1.2; }
+  [data-page=library] > .tabs { margin: 6px 0 8px; }
+  [data-page=library] > .tabs button { min-height: 38px; padding-block: 4px; }
+  [data-page=library] .library-list { padding: 2px 10px; }
+  [data-page=library] .library-item { padding: 8px 0; gap: 10px; }
+  [data-page=library] .library-copy { line-height: 1.3; }
+  [data-page=library] .library-copy small { margin-top: 1px; line-height: 1.3; }
+  [data-page=library] .pager { margin-top: 8px; }
+  [data-page=library] .pager button { border: 1.8px solid var(--ink); border-radius: 50% 46% 52% 48%; background: #fffef9; color: var(--ink); }
+  [data-page=library] .pager button:disabled { border-color: #a9a28e; border-style: dashed; color: #777565; background: #f5f0df; }
+}
+@media (max-height: 590px) {
+  [data-page=library] > .big-heading { font-size: 1.4rem; }
+  [data-page=library] > .tabs { margin: 4px 0 6px; }
+  [data-page=library] > .tabs button { min-height: 34px; }
+  [data-page=library] .library-item { padding: 4px 0; gap: 8px; min-height: 62px; }
+  [data-page=library] .library-item .avatar { width: 32px; height: 32px; }
+  [data-page=library] .library-copy { font-size: .9375rem; }
+
+  [data-page=library] .library-copy small { font-size: .75rem; margin-top: 0; line-height: 1.25; }
+  [data-page=library] .pager { margin-top: 5px; }
+  [data-page=library] .pager button { min-height: 32px; min-width: 44px; padding: 2px 8px; }
+  [data-page=library] .action-bar { padding-block: 5px 3px; background: var(--paper); }
+}
+
+@media (max-height: 590px) {
+  [data-page=library] .library-item {
+    display: grid;
+    grid-template-columns: 28px minmax(0,1fr) 16px;
+    column-gap: 7px;
+    row-gap: 0;
+    align-items: center;
+  }
+  [data-page=library] .library-item + .library-item { margin-top: 0; }
+  [data-page=library] .library-copy { display: contents; }
+  [data-page=library] .library-item > .avatar { grid-column: 1; grid-row: 1 / span 2; width: 28px; height: 28px; }
+  [data-page=library] .library-copy strong { grid-column: 2; grid-row: 1; }
+  [data-page=library] .library-item > .ui-icon { grid-column: 3; grid-row: 1 / span 2; }
+  [data-page=library] .library-copy small:not(.library-summary) { grid-column: 1 / -1; grid-row: 2; padding-left: 35px; }
+  [data-page=library] .library-copy small.library-summary { grid-column: 2 / -1; grid-row: 3; }
+  .tier { flex-wrap: nowrap; gap: 4px; padding-inline: 6px; }
+  .tier-label { white-space: nowrap; flex: none; }
+  .tier-label small { font-size: .6875rem; margin-left: 3px; }
+  .tier-place { flex: 0 1 auto; min-width: 0; gap: 3px; flex-wrap: nowrap; }
+  .tier-place strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tier > [data-tier] {
+    flex: none; width: 28px; min-width: 28px; height: 28px; min-height: 28px;
+    padding: 0; font-size: .8125rem;
+  }
+  .ladder-sub { font-size: .75rem; white-space: nowrap; line-height: 1.35; }
+}
