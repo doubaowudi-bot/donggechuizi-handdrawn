@@ -1274,3 +1274,7 @@ button.primary:disabled::before { border-color: #777565; }
 @media (max-width: 639px) {
   .review-caption-part { display: inline-block; max-width: 100%; }
 }
+
+@media (max-width: 639px) and (max-height: 780px) {
+  .view[data-page=library] > h1.big-heading { padding-left: 52px; }
+}
